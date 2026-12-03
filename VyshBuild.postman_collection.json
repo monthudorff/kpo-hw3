@@ -1,0 +1,57 @@
+{
+  "info": {
+    "name": "ВышBuild",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key": "base", "value": "http://localhost:8080"},
+    {"key": "assignment", "value": "hw-3"},
+    {"key": "id", "value": ""}
+  ],
+  "event": [{
+    "listen": "test",
+    "script": {
+      "type": "text/javascript",
+      "exec": [
+        "pm.test('Ожидаемый HTTP-статус', function () {",
+        "  pm.response.to.have.status(pm.request.method === 'POST' ? 201 : 200);",
+        "});"
+      ]
+    }
+  }],
+  "item": [
+    {
+      "name": "1. Сдать работу — выберите файл в Body",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/submissions",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {"key": "student", "type": "text", "value": "Анна"},
+            {"key": "assignment_id", "type": "text", "value": "{{assignment}}"},
+            {"key": "file", "type": "file", "src": null}
+          ]
+        }
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "const result = pm.response.json();",
+            "const submissionId = result.submission ? result.submission.id : result.submissionId;",
+            "if (submissionId) pm.collectionVariables.set('id', submissionId);",
+            "else pm.collectionVariables.unset('id');",
+            "pm.test('Получен ID сдачи', function () { pm.expect(submissionId).to.be.a('string').and.not.empty; });"
+          ]
+        }
+      }]
+    },
+    {"name": "2. Получить отчёт", "request": {"method": "GET", "url": "{{base}}/reports/{{id}}"}},
+    {"name": "3. Сводка по заданию", "request": {"method": "GET", "url": "{{base}}/assignments/{{assignment}}/reports"}},
+    {"name": "4. Скачать файл", "request": {"method": "GET", "url": "{{base}}/artifacts/{{id}}"}},
+    {"name": "5. Карточка отчёта (Preview)", "request": {"method": "GET", "url": "{{base}}/reports/{{id}}/view"}},
+    {"name": "6. Повторить запрос на анализ", "request": {"method": "PUT", "url": "{{base}}/reports/{{id}}"}}
+  ]
+}
