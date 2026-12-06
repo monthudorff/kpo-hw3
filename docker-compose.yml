@@ -1,0 +1,38 @@
+name: vyshbuild
+services:
+  store:
+    image: vyshbuild:local
+    build: .
+    pull_policy: build
+    command: vysh.store.Store
+    volumes:
+      - artifacts:/data
+    healthcheck: &ready
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/8080'"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  analyze:
+    image: vyshbuild:local
+    pull_policy: never
+    command: vysh.analyze.Analyze
+    volumes:
+      - reports:/data
+    healthcheck: *ready
+
+  gateway:
+    image: vyshbuild:local
+    pull_policy: never
+    command: vysh.gateway.Gateway
+    ports:
+      - "8080:8080"
+    depends_on:
+      store:
+        condition: service_healthy
+      analyze:
+        condition: service_healthy
+
+volumes:
+  artifacts:
+  reports:
