@@ -1,9 +1,11 @@
 package vysh.gateway;
 
+import io.javalin.Javalin;
 import io.javalin.http.*;
 import vysh.Api.*;
 import vysh.Http;
 
+import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -14,7 +16,11 @@ public class Gateway {
     private static final int LIMIT = 10 * 1024 * 1024;
 
     public static void main(String[] args) {
-        Http.server()
+        app().start(8080);
+    }
+
+    static Javalin app() {
+        return Http.server()
                 .post("/submissions", Gateway::submit)
                 .put("/reports/{id}", ctx -> ctx.json(report("PUT", id(ctx))))
                 .get("/reports/{id}", ctx -> ctx.json(report("GET", id(ctx))))
@@ -27,11 +33,18 @@ public class Gateway {
                 .get("/assignments/{assignment}/reports", ctx -> {
                     String path = "/assignments/" + encode(ctx.pathParam("assignment")) + "/reports";
                     ctx.json(Http.call("analyze", "GET", path, null, Summary.class));
-                }).start(8080);
+                });
     }
 
     private static void submit(Context ctx) throws Exception {
-        var file = ctx.uploadedFile("file");
+        UploadedFile file;
+        try {
+            file = ctx.uploadedFile("file");
+        } catch (Exception e) {
+            // Javalin пробрасывает IOException парсера Jetty без объявления throws.
+            if (e instanceof IOException) throw new BadRequestResponse("Некорректная форма multipart/form-data");
+            throw e;
+        }
         String student = ctx.formParam("student");
         String assignment = ctx.formParam("assignment_id");
         if (file == null || file.filename().isBlank() || student == null || student.isBlank()
